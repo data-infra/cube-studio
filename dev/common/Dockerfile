@@ -1,7 +1,7 @@
 # 这是直接使用 官网前端镜像构建新镜像的方法
 # docker buildx build --platform linux/amd64 -t ccr.ccs.tencentyun.com/cube-studio/kubeflow-dashboard-frontend:common . --push
 
-FROM ccr.ccs.tencentyun.com/cube-studio/kubeflow-dashboard-frontend:2026.09.01
+FROM ccr.ccs.tencentyun.com/cube-studio/kubeflow-dashboard-frontend:2026.11.01
 # 拷入品牌素材
 COPY logo.png logo.svg /tmp/brand/
 
