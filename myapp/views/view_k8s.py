@@ -1,4 +1,5 @@
 import copy
+import io
 import json
 import re
 import traceback
@@ -31,6 +32,38 @@ status_icon = {
 }
 class K8s_View(BaseMyappView):
     route_base = '/k8s'
+
+    # 判断当前用户能否访问（查看/操作）某个 pod：创建者本人或管理员
+    # 与企业版 can_access_pod 保持一致，后续若引入多租户可在这里加租户管理员逻辑
+    def can_access_pod(self, pod_username):
+        if pod_username and pod_username == g.user.username:
+            return True
+        return g.user.is_admin()
+
+    # 校验当前用户是否有权访问该 pod
+    # 返回 (pod, error_response)，pod 不存在时 pod 为 None、error_response 为 None
+    def check_pod_permission(self, k8s_client, namespace, pod_name):
+        pods = k8s_client.get_pods(namespace=namespace, pod_name=pod_name)
+        if not pods:
+            return None, None
+        pod = pods[0]
+        if not self.can_access_pod(pod.get('username')):
+            return pod, (jsonify({
+                "status": 1,
+                "message": __("您暂无权限查看此pod日志，仅管理员和创建者可以查看"),
+                "result": {}
+            }), 403)
+        return pod, None
+
+    def check_cluster(self, cluster_name):
+        all_clusters = conf.get('CLUSTERS', {})
+        if cluster_name not in all_clusters:
+            return None, (jsonify({
+                "status": 1,
+                "message": __("集群不存在"),
+                "result": {}
+            }), 404)
+        return all_clusters[cluster_name].get('KUBECONFIG', ''), None
 
     # 打开pod日志界面
     @expose_api(description="打开pod日志界面",url="/watch/log/<cluster_name>/<namespace>/<pod_name>/<container_name>", methods=["GET", ])
@@ -167,18 +200,28 @@ class K8s_View(BaseMyappView):
     @expose_api(description="下载获取pod日志",url="/download/log/<cluster_name>/<namespace>/<pod_name>")
     def download_log(self, cluster_name, namespace, pod_name):
         try:
-            all_clusters = conf.get('CLUSTERS', {})
-            if cluster_name in all_clusters:
-                kubeconfig = all_clusters[cluster_name].get('KUBECONFIG', '')
-            else:
-                kubeconfig = None
+            kubeconfig, error = self.check_cluster(cluster_name)
+            if error:
+                return error
 
             k8s = K8s(kubeconfig)
+            pod, error = self.check_pod_permission(k8s, namespace, pod_name)
+            if error:
+                return error
+            if not pod:
+                return jsonify({
+                    "status": 1,
+                    "message": __("pod不存在"),
+                    "result": {}
+                }), 404
+
             logs = k8s.download_pod_log(namespace=namespace, name=pod_name)
-            file = open(pod_name, mode='w')
-            file.write(logs)
-            file.close()
-            response = make_response(send_file(pod_name, as_attachment=True, conditional=True))
+            if isinstance(logs, str):
+                logs = logs.encode('utf-8')
+            # 不再用 URL 中的 pod_name 作为服务器文件路径，直接在内存中返回
+            safe_name = re.sub(r'[^a-zA-Z0-9._-]', '_', pod_name) + '.log'
+            response = make_response(send_file(io.BytesIO(logs), as_attachment=True,
+                                               download_name=safe_name, mimetype='text/plain'))
             return response
         except Exception as e:
             traceback.print_exc()
@@ -190,13 +233,20 @@ class K8s_View(BaseMyappView):
     @expose_api(description="返回获取pod日志",url="/read/log/<cluster_name>/<namespace>/<pod_name>/<container>/<tail>")
     def read_log(self, cluster_name, namespace, pod_name, container=None, tail=None):
         try:
-            all_clusters = conf.get('CLUSTERS', {})
-            if cluster_name in all_clusters:
-                kubeconfig = all_clusters[cluster_name].get('KUBECONFIG', '')
-            else:
-                kubeconfig = None
+            kubeconfig, error = self.check_cluster(cluster_name)
+            if error:
+                return error
 
             k8s = K8s(kubeconfig)
+            pod, error = self.check_pod_permission(k8s, namespace, pod_name)
+            if error:
+                return error
+            if not pod:
+                return jsonify({
+                    "status": 1,
+                    "message": __("pod不存在"),
+                    "result": {}
+                }), 404
             if not tail:
                 logs = k8s.download_pod_log(namespace=namespace, name=pod_name, container=container)
             elif 's' in tail:
@@ -219,16 +269,20 @@ class K8s_View(BaseMyappView):
     @expose_api(description="返回获取pod的信息",url="/read/pod/<cluster_name>/<namespace>/<pod_name>")
     def read_pod(self, cluster_name, namespace, pod_name):
         try:
-            all_clusters = conf.get('CLUSTERS', {})
-            if cluster_name in all_clusters:
-                kubeconfig = all_clusters[cluster_name].get('KUBECONFIG', '')
-            else:
-                kubeconfig = None
+            kubeconfig, error = self.check_cluster(cluster_name)
+            if error:
+                return error
 
             k8s_client = K8s(kubeconfig)
             pods = k8s_client.get_pods(namespace=namespace, pod_name=pod_name)
             if pods:
                 pod = pods[0]
+                if not self.can_access_pod(pod.get('username')):
+                    return jsonify({
+                        "status": 1,
+                        "message": __("您暂无权限查看此pod日志，仅管理员和创建者可以查看"),
+                        "result": {}
+                    }), 403
                 pod['events'] = k8s_client.get_pod_event(namespace=namespace, pod_name=pod_name)
                 return jsonify({
                     "status": 0,
@@ -254,6 +308,12 @@ class K8s_View(BaseMyappView):
     # @pysnooper.snoop()
     def read_terminating_pod(self, namespace='service'):
         try:
+            if not g.user.is_admin():
+                return jsonify({
+                    "status": 1,
+                    "message": __("仅管理员可以查看"),
+                    "result": {}
+                }), 403
             terminating_pods = cache.get('terminating_pods')
             if not terminating_pods:
                 terminating_pods={}

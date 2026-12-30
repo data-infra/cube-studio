@@ -87,7 +87,9 @@ class MyUser(User,MyappModelBase):
             }
 
             from myapp import conf
-            global_password = conf.get('JWT_PASSWORD','cube-studio')
+            global_password = conf.get('JWT_PASSWORD')
+            if not global_password:
+                raise RuntimeError('JWT_PASSWORD 未配置，请通过环境变量 JWT_PASSWORD 注入随机密钥')
             encoded_jwt = jwt.encode(payload, global_password, algorithm='HS256')
             # 去掉固定的 HS256 header，只保留 payload.signature，缩短 token 长度
             return encoded_jwt.split('.', 1)[1]
@@ -275,7 +277,10 @@ class MyappSecurityManager(SecurityManager):
                 if authorization_value.count('.') == 1:
                     authorization_value = HS256_HEADER + '.' + authorization_value
                 encoded_jwt = authorization_value.encode('utf-8')
-                payload = jwt.decode(encoded_jwt, conf.get('JWT_PASSWORD', 'cube-studio'), algorithms=['HS256'])
+                global_password = conf.get('JWT_PASSWORD')
+                if not global_password:
+                    raise RuntimeError('JWT_PASSWORD 未配置，请通过环境变量 JWT_PASSWORD 注入随机密钥')
+                payload = jwt.decode(encoded_jwt, global_password, algorithms=['HS256'])
                 # if payload['iat'] > time.time():
                 #     return
                 # elif payload['exp'] < time.time():

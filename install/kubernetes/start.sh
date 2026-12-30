@@ -138,6 +138,8 @@ kubectl create -f pv-pvc-service.yaml
 # 替换配置文件config.py中的内网ip地址
 sed -i "s/SERVICE_EXTERNAL_IP=\\[\\]/SERVICE_EXTERNAL_IP=\[\"$1\"\]/g" cube/overlays/config/config.py
 
+[ -f cube/overlays/config/secret.env ] || echo "JWT_PASSWORD=$(openssl rand -hex 6)" > cube/overlays/config/secret.env
+
 kubectl delete -k cube/overlays
 kubectl apply -k cube/overlays
 

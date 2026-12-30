@@ -101,6 +101,8 @@ kubectl create -f pv-pvc-automl.yaml
 kubectl create -f pv-pvc-pipeline.yaml
 kubectl create -f pv-pvc-service.yaml
 
+[ -f cube/overlays/config/secret.env ] || echo "JWT_PASSWORD=$(openssl rand -hex 6)" > cube/overlays/config/secret.env
+
 kubectl delete -k cube/overlays
 kubectl apply -k cube/overlays
 

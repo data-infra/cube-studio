@@ -81,6 +81,11 @@ spec:
               configMapKeyRef:
                 name: deploy-config
                 key: ENVIRONMENT
+          - name: JWT_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: cube-studio-secret
+                key: JWT_PASSWORD
           volumeMounts:
             - name: kubeflow-dashboard-config
               mountPath: /entrypoint.sh

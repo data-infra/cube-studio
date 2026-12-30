@@ -2,6 +2,13 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: infra
 
+secretGenerator:
+- name: cube-studio-secret
+  envs:
+  - config/secret.env
+  options:
+    disableNameSuffixHash: true
+
 configMapGenerator:
 - name: kubeflow-dashboard-config
   files:

@@ -1189,9 +1189,10 @@ import requests
 @celery_app.task(name="task.check_pod_terminating",bind=True)
 def check_pod_terminating(task):
     logging.info(f'============= begin run check_pod_terminating task')
+    admin_user = security_manager.find_user(conf.get('ADMIN_USER','admin').split(',')[0])
     headers={
         'Content-Type': "application/json",
-        "Authorization":conf.get('ADMIN_USER','admin').split(',')[0]
+        "Authorization": admin_user.secret if admin_user else ''
     }
     res = requests.get('http://kubeflow-dashboard.infra/k8s/read/pod/terminating',headers=headers)
     if res.status_code==200:

@@ -52,6 +52,7 @@ services:
       REDIS_PASSWORD: admin
       MYSQL_SERVICE: 'mysql+pymysql://root:admin@mysql:3306/kubeflow?charset=utf8mb4'
       ENVIRONMENT: DEV
+      JWT_PASSWORD: '${JWT_PASSWORD:?请设置环境变量 JWT_PASSWORD}'
     depends_on:
         redis:
           condition: service_started

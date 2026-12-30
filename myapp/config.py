@@ -36,9 +36,9 @@ MYAPP_WEBSERVER_PORT = 80
 MYAPP_WEBSERVER_TIMEOUT = 300
 
 
-# Your App secret key
-# 设置才能正常使用session
-SECRET_KEY = "\2\1thisismyscretkey\1\2\e\y\y\h"  # noqa
+# 签发/校验用户 JWT（用户 secret、内部任务认证）的密钥，从环境变量读取，部署时生成随机值注入
+JWT_PASSWORD = os.environ.get("JWT_PASSWORD", "")
+SECRET_KEY = os.environ.get("SECRET_KEY") or JWT_PASSWORD  # noqa
 
 # csv导出文件编码
 CSV_EXPORT = {"encoding": "utf_8_sig"}

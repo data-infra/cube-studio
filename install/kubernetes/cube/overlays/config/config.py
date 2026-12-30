@@ -36,9 +36,8 @@ MYAPP_WEBSERVER_PORT = 80
 MYAPP_WEBSERVER_TIMEOUT = 300
 
 
-# Your App secret key
-# 设置才能正常使用session
-SECRET_KEY = "\2\1thisismyscretkey\1\2\e\y\y\h"  # noqa
+JWT_PASSWORD = os.environ.get("JWT_PASSWORD", "")
+SECRET_KEY = os.environ.get("SECRET_KEY") or JWT_PASSWORD  # noqa
 
 # csv导出文件编码
 CSV_EXPORT = {"encoding": "utf_8_sig"}

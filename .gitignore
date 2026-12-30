@@ -42,3 +42,6 @@ compile.py
 /.superpowers/
 **/LC_MESSAGES/*.mo
 /images/ai-doc/
+
+# k8s 部署生成的随机密钥
+install/kubernetes/cube/overlays/config/secret.env
