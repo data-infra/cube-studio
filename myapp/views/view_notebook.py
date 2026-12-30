@@ -316,17 +316,8 @@ class Notebook_ModelView_Base():
         if 'http://' in file_path or 'https://' in file_path:
             file_path = '/mnt/{{creator}}'
 
-        def template_str(src_str):
-            from jinja2 import Environment, BaseLoader, DebugUndefined
-            rtemplate = Environment(loader=BaseLoader, undefined=DebugUndefined).from_string(src_str)
-            des_str = rtemplate.render(creator=g.user.username,
-                                       datetime=datetime,
-                                       runner=g.user.username,
-                                       uuid=uuid
-                                       )
-            return des_str
-
-        file_path = template_str(file_path)
+        # 不用 Jinja2 渲染请求参数，避免模板注入导致命令执行（file_path 只需要替换变量）
+        file_path = file_path.replace('{{creator}}', g.user.username).replace('{{runner}}', g.user.username)
         if f'/mnt/{g.user.username}' in file_path:
             file_path = file_path.replace(f'/mnt/{g.user.username}','')
         # 如果是打不开的文本文件，就自动变为目录

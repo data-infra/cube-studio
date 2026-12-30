@@ -21,7 +21,8 @@ from flask_appbuilder.forms import GeneralModelConverter
 from myapp.utils import core
 from myapp import app, appbuilder, db, event_logger
 from wtforms.ext.sqlalchemy.fields import QuerySelectField
-from jinja2 import Environment, BaseLoader, DebugUndefined,Undefined
+from jinja2.sandbox import SandboxedEnvironment
+from jinja2 import BaseLoader, DebugUndefined,Undefined
 import os
 from wtforms.validators import DataRequired, Length, Regexp
 from myapp.views.view_task import Task_ModelView_Api
@@ -151,7 +152,7 @@ def dag_to_pipeline(pipeline, dbsession, workflow_label=None, **kwargs):
     # 渲染字符串模板变量
     # @pysnooper.snoop()
     def template_str(src_str):
-        rtemplate = Environment(loader=BaseLoader, undefined=Undefined).from_string(src_str)
+        rtemplate = SandboxedEnvironment(loader=BaseLoader, undefined=Undefined).from_string(src_str)
         des_str = rtemplate.render(creator=pipeline.created_by.username,
                                    datetime=datetime,
                                    runner=g.user.username if g and g.user and g.user.username else pipeline.created_by.username,
@@ -248,6 +249,8 @@ def dag_to_pipeline(pipeline, dbsession, workflow_label=None, **kwargs):
         container_envs.append(("KFJ_TASK_RESOURCE_GPU", str(task_gpu_num)))
         container_envs.append(("KFJ_TASK_PROJECT_NAME", str(pipeline.project.name)))
         container_envs.append(("USERNAME", pipeline.created_by.username))
+        # 内部任务调用平台 API 使用创建者本人的 token（不再使用 username 免认证）
+        container_envs.append(("SECRET", pipeline.created_by.secret))
         container_envs.append(("IMAGE_PULL_POLICY", conf.get('IMAGE_PULL_POLICY','Always')))
         if hubsecret_list:
             container_envs.append(("HUBSECRET", ','.join(hubsecret_list)))

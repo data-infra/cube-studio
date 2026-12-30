@@ -261,9 +261,9 @@ class MyappSecurityManager(SecurityManager):
         #     token = request.headers['token']
         if authorization_value:
             from myapp import conf
-            # username 免认证：AUTH_PLATFORM_ACCESS 全局开启，或通过 K8s 内部域名(kubeflow-dashboard)访问时放行
-            is_k8s_internal = 'kubeflow-dashboard.infra' in (request.host or '')
-            if len(authorization_value) < 40 and (conf.get('AUTH_PLATFORM_ACCESS', False) or is_k8s_internal):
+            # 仅当显式开启 AUTH_PLATFORM_ACCESS 时才允许按 username 免认证（本地开发用）。
+            # 不能信任 Host 头判断是否内部访问：Host 由客户端控制，经 nginx 会原样透传。
+            if len(authorization_value) < 40 and conf.get('AUTH_PLATFORM_ACCESS', False):
                 username = authorization_value
                 if username:
                     user = self.find_user(username)

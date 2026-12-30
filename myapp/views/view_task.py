@@ -14,7 +14,8 @@ from flask_appbuilder.forms import GeneralModelConverter
 from myapp.utils import core
 from myapp import app, appbuilder, db, event_logger
 from wtforms.ext.sqlalchemy.fields import QuerySelectField
-from jinja2 import Environment, BaseLoader, DebugUndefined
+from jinja2.sandbox import SandboxedEnvironment
+from jinja2 import BaseLoader, DebugUndefined
 import os
 from wtforms.validators import DataRequired, Length, Regexp
 from myapp.exceptions import MyappException
@@ -439,13 +440,15 @@ class Task_ModelView_Base():
         task_env += 'KFJ_PIPELINE_ID=' + str(task.pipeline_id) + "\n"
         task_env += 'KFJ_RUN_ID=' + run_id + "\n"
         task_env += 'KFJ_CREATOR=' + str(task.pipeline.created_by.username) + "\n"
+        # 内部任务调用平台 API 使用创建者本人的 token（不再使用 username 免认证）
+        task_env += 'SECRET=' + str(task.pipeline.created_by.secret) + "\n"
         task_env += 'KFJ_RUNNER=' + str(g.user.username) + "\n"
         task_env += 'KFJ_PIPELINE_NAME=' + str(task.pipeline.name) + "\n"
         task_env += 'KFJ_NAMESPACE=pipeline' + "\n"
 
         template_kwargs={}
         def template_str(src_str):
-            rtemplate = Environment(loader=BaseLoader, undefined=DebugUndefined).from_string(src_str)
+            rtemplate = SandboxedEnvironment(loader=BaseLoader, undefined=DebugUndefined).from_string(src_str)
             des_str = rtemplate.render(creator=task.pipeline.created_by.username,
                                        datetime=datetime,
                                        runner=g.user.username if g and g.user and g.user.username else task.pipeline.created_by.username,
