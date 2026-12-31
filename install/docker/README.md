@@ -53,6 +53,7 @@ docker pull ccr.ccs.tencentyun.com/cube-studio/kubeflow-dashboard-frontend:2026.
 
 后端开发调试：代码通过挂载，在本机ide中修改，在docker-compose中运行调试，debug模式自动热更新。
 前端调试：大部分功能在本机ide开发调试即可，支持热更新。完整的平台前端调试需要本地ide开发完成后打包编译为静态文件，也可以在docker中编译成静态文件，在docker-compose中运行验证，不同于后端，这种docker中调试的话前端不支持热更新。
+后端调试：只调后端也需要先构建前端静态文件，否则本地通过页面登录和调试接口会白屏/404，具体见下文"构建前端静态文件（后端开发也需要）"。
 
 #### 本地后端python代码开发
 
@@ -97,6 +98,25 @@ docker-compose -f docker-compose.yml  up
 首次调试需要创建数据库和初始化。执行`/entrypoint.sh`
 
 后续的调试可以直接执行`python myapp/run.py`
+
+#### 构建前端静态文件（后端开发也需要）
+
+前端容器 nginx 挂载的是宿主机 `myapp/static/appbuilder/frontend`（见 `docker-compose.yml` 中 frontend 服务的 volumes），而 `myapp/static/appbuilder/frontend`、`vison`、`visonPlus` 都在 `.gitignore` 中被忽略，新克隆的代码里没有这些静态文件。不构建的话，访问 `http://localhost/frontend/` 会白屏/404，后端开发无法通过页面登录和调试接口。`docker-compose up` 默认 `STAGE: 'dev'` 不会自动构建前端，需要手动执行一次。
+
+首次 `docker-compose up` 启动后，进入后端容器执行（后端容器内已包含前端编译所需环境）：
+
+```sh
+# 容器名可通过 docker ps 查看，一般为 docker-myapp-1
+docker exec -it docker-myapp-1 bash
+# 构建前端主体
+cd /home/myapp/myapp/frontend && npm install --force && npm run build
+# 构建机器学习pipeline
+cd /home/myapp/myapp/vision && npm install && npm run build
+# 构建数据ETL pipeline
+cd /home/myapp/myapp/visionPlus && yarn && npm run build
+```
+
+构建产物会直接输出到宿主机的 `myapp/static/appbuilder/{frontend,vison,visonPlus}`，前端 nginx 容器通过挂载立即可见，刷新页面访问 `http://localhost/frontend/` 即可。
 
 
 2）本地连接k8s开发集群
@@ -202,7 +222,7 @@ cd /home/myapp/myapp/vision && npm install && npm run build
 # 构建数据ETL pipeline
 cd /home/myapp/myapp/visionPlus && yarn && npm run build
 ```
-输出路径：`myapp/static/appbuilder`
+输出路径：`myapp/static/appbuilder/frontend`（主体前端）、`myapp/static/appbuilder/vison`（机器学习pipeline）、`myapp/static/appbuilder/visonPlus`（数据ETL pipeline）
 
 ## 前后端镜像升级
 
